@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scanner Crypto MTF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: kontrol bersama di atas, tiga tab (Scan, Riwayat, Backtest) di bawahnya. */
+:root{
+  color-scheme:dark;
+  --bg:#0b0e11; --panel:#12171c; --panel-2:#182027; --line:#232d36;
+  --fg:#e7edf2; --mute:#8696a3;
+  --long:#34d399; --short:#fb6f7f; --warn:#f0b94a; --accent:#7dd3fc;
+  --mono:"Chivo Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+#v_scan{width:100%}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);
+  padding-block:max(14px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-bottom,0px));
+  padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 8px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sub{margin:2px 0 0;color:var(--mute);font-size:12.5px}
+.clock{text-align:right;font-size:12px;color:var(--mute)}
+.clock b{display:block;font:600 20px var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 14px;align-items:end}
+.controls label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;min-width:0}
+.controls label output{color:var(--fg);font:600 12px var(--mono);text-transform:none;letter-spacing:0}
+select,input[type=number]{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px 9px;font:13px var(--sans);width:100%;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.check{flex-direction:row!important;align-items:center;gap:8px!important;text-transform:none!important;letter-spacing:0!important;font-size:13px!important;color:var(--fg)!important}
+.tfbox{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tfbox>span{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
+.tfbox label{flex-direction:row!important;align-items:center;gap:6px!important;border:1px solid var(--line);background:var(--panel-2);border-radius:7px;padding:7px 12px;font:600 13px var(--mono)!important;color:var(--fg)!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer}
+.tfbox label:has(input:checked){border-color:var(--accent);color:var(--accent)!important}
+.btns{display:flex;gap:10px;align-items:center;grid-column:1/-1;flex-wrap:wrap}
+button{font:600 14px var(--sans);border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#06222f;padding:10px 18px;cursor:pointer}
+button.sec{background:transparent;color:var(--accent)}
+button.danger{background:transparent;color:var(--short);border-color:#5a2630}
+button.small{padding:7px 12px;font-size:12.5px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chip{font:11.5px var(--mono);padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.chip.ok{color:var(--long);border-color:#1f5a46}
+.chip.off{color:var(--warn);border-color:#5a4a1f}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--mute);border:0;border-bottom:2px solid transparent;border-radius:0;padding:9px 14px}
+.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+.progress{height:3px;background:var(--panel);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.pulse{display:flex;gap:10px 22px;flex-wrap:wrap;font-size:13px}
+.pulse b{font-family:var(--mono)}
+.msg{border:1px solid #5a2630;background:#2a1419;color:#ffc6cd;border-radius:10px;padding:12px 14px;font-size:13px}
+.msg.info{border-color:var(--line);background:var(--panel);color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:11px;min-width:0}
+.card.long{border-top:3px solid var(--long)} .card.short{border-top:3px solid var(--short)}
+.ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sym{font-size:17px;font-weight:700} .sym span{color:var(--mute);font-weight:400;font-size:12.5px}
+.pill{font:600 11px var(--mono);padding:3px 8px;border-radius:5px;letter-spacing:.05em}
+.pill.long{background:#10382d;color:var(--long)} .pill.short{background:#3d1a21;color:var(--short)}
+.pill.tf{background:var(--panel-2);color:var(--accent);border:1px solid var(--line)}
+.score{margin-left:auto;font:600 24px var(--mono);font-variant-numeric:tabular-nums}
+.score.long{color:var(--long)} .score.short{color:var(--short)}
+.meta{color:var(--mute);font-size:12.5px;display:flex;gap:4px 12px;flex-wrap:wrap}
+.mtf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--mute)}
+.mt{font:11.5px var(--mono);padding:2px 7px;border-radius:5px;border:1px solid var(--line)}
+.mt.long{color:var(--long)} .mt.short{color:var(--short)} .mt.cur{border-color:var(--accent)}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:70px 1fr 38px;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.bar em{font:normal 12px var(--mono);color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;height:6px;background:var(--panel-2);border-radius:3px}
+.track::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.track i{position:absolute;top:0;bottom:0;border-radius:3px}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.plan div{background:var(--panel-2);padding:8px 9px;min-width:0}
+.plan span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.plan b{font:600 13px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.plan small{display:block;font:11px var(--mono);color:var(--mute)}
+.plan .sl b{color:var(--short)} .plan .tp b{color:var(--long)}
+.live{font-size:12.5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.live .good{color:var(--long)} .live .bad{color:var(--short)} .live .warn{color:var(--warn)}
+.size{font-size:12.5px;color:var(--mute)} .size b{color:var(--fg);font-family:var(--mono)}
+details summary{cursor:pointer;color:var(--accent);font-size:12.5px;padding:2px 0}
+details .body{display:grid;gap:10px;margin-top:8px;font-size:12.5px}
+.reasons{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.reasons li{padding-left:14px;position:relative}
+.reasons li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%}
+.reasons li.p::before{background:var(--long)} .reasons li.n::before{background:var(--short)}
+.reasons h4{margin:6px 0 2px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.07em;padding:0}
+.reasons h4::before{display:none}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 12px;font:12px var(--mono);color:var(--mute)}
+.kv b{color:var(--fg);font-weight:600}
+.empty{padding:28px 10px;text-align:center;color:var(--mute)}
+.hd{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}
+.hd div{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.hd>div>span:first-child{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.hd b{font:600 22px var(--mono);font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;background:var(--panel-2)}
+th:first-child,td:first-child{text-align:left}
+td.mono,td{font-family:var(--mono)}
+td.l{text-align:left;font-family:var(--sans)}
+tr:last-child td{border-bottom:0}
+.g{color:var(--long)} .r{color:var(--short)} .y{color:var(--warn)} .m{color:var(--mute)}
+.st{font:600 11px var(--mono);padding:2px 7px;border-radius:4px}
+.st.win{background:#10382d;color:var(--long)} .st.loss{background:#3d1a21;color:var(--short)}
+.st.open{background:#16303d;color:var(--accent)} .st.expired{background:#3a3016;color:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}
+.row select{width:auto}
+.note{color:var(--mute);font-size:12.5px;line-height:1.55}
+footer{color:var(--mute);font-size:12px;line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.progress i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Scanner Crypto MTF</h1>
+      <p class="sub" id="sub">Belum ada scan. Pilih timeframe lalu tekan Scan sekarang.</p>
+    </div>
+    <div class="clock"><span id="cdl">Candle tutup dalam</span><b id="cd">--:--</b></div>
+  </header>
+
+  <section class="panel controls" aria-label="Pengaturan">
+    <div class="tfbox"><span>Timeframe</span>
+      <label><input type="checkbox" id="tf_15m" checked> 15m</label>
+      <label><input type="checkbox" id="tf_1h" checked> 1H</label>
+      <label><input type="checkbox" id="tf_4h" checked> 4H</label>
+      <label><input type="checkbox" id="tf_1d"> 1D</label>
+    </div>
+    <label>Volume 24j min (juta USDT)
+      <select id="minVol"><option>10</option><option selected>25</option><option>50</option><option>100</option><option>250</option></select></label>
+    <label>Jumlah koin dipindai
+      <select id="topN"><option>20</option><option selected>40</option><option>60</option><option>100</option></select></label>
+    <label>Skor minimum <output id="thrO">55</output>
+      <input id="thr" type="range" min="35" max="85" value="55"></label>
+    <label>Arah
+      <select id="dirF"><option value="all">LONG dan SHORT</option><option value="long">Hanya LONG</option><option value="short">Hanya SHORT</option></select></label>
+    <label>Bobot teknikal <output id="wtO">45</output>
+      <input id="wt" type="range" min="0" max="100" value="45"></label>
+    <label>Bobot money flow <output id="wfO">35</output>
+      <input id="wf" type="range" min="0" max="100" value="35"></label>
+    <label>Bobot fundamental <output id="wuO">20</output>
+      <input id="wu" type="range" min="0" max="100" value="20"></label>
+    <label>Saldo (USDT)
+      <input id="bal" type="number" min="1" step="any" value="1000"></label>
+    <label>Risiko per trade (%)
+      <input id="risk" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+    <label>Jarak SL maks (%)
+      <input id="maxRisk" type="number" min="0.5" max="50" step="0.5" value="10"></label>
+    <label>Biaya round-trip (%)
+      <input id="cost" type="number" min="0" max="2" step="0.01" value="0.1"></label>
+    <label class="check"><input id="confirm" type="checkbox" checked> Teknikal dan money flow harus searah</label>
+    <label class="check"><input id="mtfOn" type="checkbox" checked> Harus searah dengan TF yang lebih tinggi</label>
+    <label class="check"><input id="logOn" type="checkbox" checked> Catat sinyal ke riwayat browser</label>
+    <label class="check"><input id="auto" type="checkbox"> Scan otomatis tiap candle tutup</label>
+    <div class="btns">
+      <button id="go" type="button">Scan sekarang</button>
+      <div class="chips" id="chips"></div>
+    </div>
+  </section>
+
+  <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+  <section id="msg" class="msg" hidden></section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab_scan" aria-selected="true" type="button">Scan</button>
+    <button role="tab" id="tab_hist" aria-selected="false" type="button">Riwayat sinyal <span id="histN" class="m"></span></button>
+    <button role="tab" id="tab_bt" aria-selected="false" type="button">Backtest</button>
+  </nav>
+
+  <section id="v_scan" class="wrap" style="gap:12px">
+    <section id="pulse" class="pulse panel" hidden></section>
+    <div class="row"><label>Tampilkan TF
+      <select id="tfF"><option value="all">Semua TF</option></select></label></div>
+    <main id="results" class="grid" aria-live="polite"></main>
+  </section>
+
+  <section id="v_hist" class="panel" hidden>
+    <h2>Riwayat sinyal live</h2>
+    <p class="note">Sumber "Server" dicatat otomatis oleh scanner terjadwal tiap 15 menit dan sama untuk semua pengunjung, walau tidak ada yang membuka halaman. Sumber "Browser ini" hanya mencatat scan yang Anda jalankan sendiri. Setiap sinyal yang muncul dicatat dengan harga entry, SL, dan TP saat itu. Status diperbarui otomatis dari pergerakan harga setelah sinyal muncul (candle yang sedang berjalan hanya dihitung sejak saat sinyal): WIN bila TP1 tersentuh lebih dulu dari SL, LOSS bila SL tersentuh lebih dulu, EXPIRED bila belum ada yang tersentuh setelah batas candle. Bila TP1 dan SL ada di candle yang sama, dihitung LOSS. Riwayat tersimpan di browser ini.</p>
+    <div id="histStats"></div>
+    <div class="row">
+      <label>Sumber <select id="hSrc"><option value="server">Server (semua pengguna)</option><option value="local">Browser ini</option></select></label>
+      <label>Status <select id="hfS"><option value="all">Semua</option><option value="open">Open</option><option value="win">Win</option><option value="loss">Loss</option><option value="expired">Expired</option></select></label>
+      <label>TF <select id="hfT"><option value="all">Semua</option></select></label>
+      <button id="hRef" class="sec small" type="button">Perbarui status</button>
+      <button id="hCsv" class="sec small" type="button">Ekspor CSV</button>
+      <button id="hClr" class="danger small" type="button">Hapus riwayat</button>
+    </div>
+    <p class="note" id="hMeta"></p>
+    <div class="tw"><table id="histTbl"></table></div>
+  </section>
+
+  <section id="v_bt" class="panel" hidden>
+    <h2>Backtest strategi</h2>
+    <p class="note">Menjalankan aturan skor yang sama pada ratusan candle historis tiap koin dan TF terpilih (maksimal 1000 candle), lalu mensimulasikan entry, SL, dan TP berikutnya. Memakai skor minimum, bobot teknikal dan money flow, serta filter arah dari panel di atas. Fundamental, funding, dan filter TF lebih tinggi tidak ikut karena datanya tidak tersedia per candle.</p>
+    <div class="row">
+      <label>Jumlah koin <select id="btN"><option>10</option><option selected>20</option><option>30</option></select></label>
+      <button id="btGo" type="button">Jalankan backtest</button>
+    </div>
+    <div id="btOut"><div class="empty">Belum dijalankan.</div></div>
+  </section>
+
+  <footer>
+    Sinyal dihitung dari candle yang sudah tutup: EMA 20/50/200, ADX/DI, MACD, RSI, Bollinger, breakout 20 candle, pola candle, volume relatif; money flow dari CMF, MFI, OBV, rasio taker buy, kekuatan relatif terhadap BTC, dan funding rate futures. Skor fundamental adalah proksi kuantitatif dari data CoinGecko (peringkat, turnover, tren 30 hari, jarak ke ATH, float terhadap FDV), bukan analisis berita atau tokenomics. SL memakai swing 10 candle dibatasi 1 sampai 2,5 ATR; TP di 1,5R, 2,5R, dan 4R. Titik impas winrate untuk TP1 1,5R dan SL 1R adalah 40% sebelum biaya. Hasil backtest memakai koin dengan volume besar saat ini sehingga condong terlalu optimistis, dan performa lalu tidak menjamin hasil berikutnya. Ini alat bantu berbasis aturan, bukan rekomendasi finansial. Uji di akun demo, pakai ukuran posisi dari risiko, dan SHORT hanya bisa dieksekusi di futures.
+  </footer>
+</div>
+
+<script>
+/*CORE_START*/
+const cl=(x,a=-1,b=1)=>Math.max(a,Math.min(b,x));
+const sumR=(a,s,e)=>{let t=0;for(let i=s;i<=e;i++)t+=a[i];return t};
+
+function sma(v,p){const o=new Array(v.length).fill(NaN);let s=0;for(let i=0;i<v.length;i++){s+=v[i];if(i>=p)s-=v[i-p];if(i>=p-1)o[i]=s/p}return o}
+function ema(v,p){const o=new Array(v.length).fill(NaN);if(v.length<p)return o;let s=0;for(let i=0;i<p;i++)s+=v[i];let e=s/p;o[p-1]=e;const k=2/(p+1);for(let i=p;i<v.length;i++){e=v[i]*k+e*(1-k);o[i]=e}return o}
+function rsi(c,p=14){const o=new Array(c.length).fill(NaN);if(c.length<=p)return o;let g=0,l=0;for(let i=1;i<=p;i++){const d=c[i]-c[i-1];if(d>=0)g+=d;else l-=d}g/=p;l/=p;o[p]=l===0?100:100-100/(1+g/l);for(let i=p+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;o[i]=l===0?100:100-100/(1+g/l)}return o}
+function macd(c){const e12=ema(c,12),e26=ema(c,26);const line=c.map((_,i)=>e12[i]-e26[i]);const st=25;const sig=new Array(c.length).fill(NaN);const s=ema(line.slice(st),9);for(let i=0;i<s.length;i++)sig[st+i]=s[i];return{line,sig,hist:line.map((x,i)=>x-sig[i])}}
+function atr(h,l,c,p=14){const tr=h.map((x,i)=>i===0?x-l[i]:Math.max(x-l[i],Math.abs(x-c[i-1]),Math.abs(l[i]-c[i-1])));const o=new Array(c.length).fill(NaN);if(c.length<p)return o;let a=0;for(let i=0;i<p;i++)a+=tr[i];a/=p;o[p-1]=a;for(let i=p;i<c.length;i++){a=(a*(p-1)+tr[i])/p;o[i]=a}return o}
+function adx(h,l,c,p=14){
+  const n=c.length,A=new Array(n).fill(NaN),P=new Array(n).fill(NaN),M=new Array(n).fill(NaN);
+  if(n<2*p+1)return{adx:A,pdi:P,mdi:M};
+  const tr=[],pd=[],md=[];
+  for(let i=1;i<n;i++){const up=h[i]-h[i-1],dn=l[i-1]-l[i];pd.push(up>dn&&up>0?up:0);md.push(dn>up&&dn>0?dn:0);tr.push(Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1])))}
+  let st=0,sp=0,sm=0;for(let j=0;j<p;j++){st+=tr[j];sp+=pd[j];sm+=md[j]}
+  const dx=[];
+  const put=j=>{const a=100*sp/st,b=100*sm/st;P[j+1]=a;M[j+1]=b;dx[j]=100*Math.abs(a-b)/((a+b)||1)};
+  put(p-1);
+  for(let j=p;j<tr.length;j++){st=st-st/p+tr[j];sp=sp-sp/p+pd[j];sm=sm-sm/p+md[j];put(j)}
+  let a=0;for(let j=p-1;j<2*p-1;j++)a+=dx[j];a/=p;A[2*p-1]=a;
+  for(let j=2*p-1;j<dx.length;j++){a=(a*(p-1)+dx[j])/p;A[j+1]=a}
+  return{adx:A,pdi:P,mdi:M};
+}
+function boll(c,p=20,k=2){const mid=sma(c,p),up=[],lo=[],bw=[];for(let i=0;i<c.length;i++){if(i<p-1){up.push(NaN);lo.push(NaN);bw.push(NaN);continue}let s=0;for(let j=i-p+1;j<=i;j++)s+=(c[j]-mid[i])**2;const sd=Math.sqrt(s/p);up.push(mid[i]+k*sd);lo.push(mid[i]-k*sd);bw.push(2*k*sd/mid[i])}return{mid,up,lo,bw}}
+function cmfLast(h,l,c,v,p=20){const i=c.length-1;let mf=0,vs=0;for(let j=i-p+1;j<=i;j++){const r=h[j]-l[j];const m=r===0?0:((c[j]-l[j])-(h[j]-c[j]))/r;mf+=m*v[j];vs+=v[j]}return vs===0?0:mf/vs}
+function mfiLast(h,l,c,v,p=14){const i=c.length-1;let pos=0,neg=0;for(let j=i-p+1;j<=i;j++){const tp=(h[j]+l[j]+c[j])/3,tq=(h[j-1]+l[j-1]+c[j-1])/3;const rf=tp*v[j];if(tp>tq)pos+=rf;else if(tp<tq)neg+=rf}return neg===0?100:100-100/(1+pos/neg)}
+function obvArr(c,v){const o=[0];for(let i=1;i<c.length;i++)o.push(o[i-1]+(c[i]>c[i-1]?v[i]:c[i]<c[i-1]?-v[i]:0));return o}
+
+function fundScore(g){
+  if(!g)return null;
+  const parts=[];
+  const rank=g.market_cap_rank||9999;
+  parts.push([rank<=20?100:rank<=50?85:rank<=100?70:rank<=200?55:rank<=500?40:25,30,'Peringkat market cap #'+(g.market_cap_rank||'?')]);
+  const to=g.market_cap>0?g.total_volume/g.market_cap:null;
+  if(to!=null)parts.push([to>=0.03&&to<=0.4?100:to<0.01?30:to<0.03?65:to<=1?60:35,20,'Turnover volume/mcap '+(to*100).toFixed(1)+'%']);
+  const p30=g.price_change_percentage_30d_in_currency;
+  if(p30!=null)parts.push([p30>100?40:p30>5?80:p30>-5?60:p30>-30?45:30,15,'Tren 30 hari '+p30.toFixed(0)+'%']);
+  const ath=g.ath_change_percentage;
+  if(ath!=null)parts.push([ath>-20?75:ath>-60?60:ath>-80?45:35,15,ath.toFixed(0)+'% dari ATH']);
+  if(g.fully_diluted_valuation&&g.market_cap){const r=cl(g.market_cap/g.fully_diluted_valuation,0,1);parts.push([r>0.7?80:r>0.4?60:40,10,'Float '+(r*100).toFixed(0)+'% dari FDV'])}
+  const W=parts.reduce((s,p)=>s+p[1],0);
+  const score=parts.reduce((s,p)=>s+p[0]*p[1],0)/W;
+  return{score,dir:(score-50)/50,parts};
+}
+
+function makePlan(dir,p,a,swL,swH){
+  let d=dir>0?p-(swL-0.1*a):(swH+0.1*a)-p;
+  d=cl(d,1.0*a,2.5*a);
+  const tp=m=>dir>0?p+d*m:p-d*m;
+  return{entry:p,zone:dir>0?[p-0.35*a,p]:[p,p+0.35*a],sl:dir>0?p-d:p+d,tp1:tp(1.5),tp2:tp(2.5),tp3:tp(4),risk:d/p,atr:a,d};
+}
+
+/* k = array kline Binance berisi candle tutup. ctx={btcChg, funding, cg, price} */
+function analyze(sym,k,ctx){
+  const n=k.length,i=n-1;
+  if(n<210)return null;
+  const o=k.map(x=>+x[1]),h=k.map(x=>+x[2]),l=k.map(x=>+x[3]),c=k.map(x=>+x[4]),v=k.map(x=>+x[5]),tb=k.map(x=>+x[9]);
+  const T=[],F=[];
+  const add=(arr,key,label,val,w,pos,neg)=>{val=cl(Number.isFinite(val)?val:0);arr.push({key,label,val,w,reason:val>=.5?pos:val<=-.5?neg:null})};
+  const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2);
+
+  const e20=ema(c,20),e50=ema(c,50),e200=ema(c,200);
+  const ad=adx(h,l,c,14),A=atr(h,l,c,14)[i];
+  const adxV=ad.adx[i],pdi=ad.pdi[i],mdi=ad.mdi[i];
+  let tr=(c[i]>e20[i]?.25:-.25)+(e20[i]>e50[i]?.35:-.35)+(e50[i]>e200[i]?.4:-.4);
+  if(adxV<18)tr*=0.5;
+  add(T,'trend','Tren EMA',tr,25,'Harga > EMA20 > EMA50 > EMA200, struktur naik','Harga < EMA20 < EMA50 < EMA200, struktur turun');
+  add(T,'di','Arah ADX',Math.sign(pdi-mdi)*Math.min(adxV/40,1),10,'ADX '+f1(adxV)+' dengan +DI di atas -DI','ADX '+f1(adxV)+' dengan -DI di atas +DI');
+  const mc=macd(c),hs=mc.hist;
+  add(T,'macd','MACD',(hs[i]>0?.5:-.5)+(hs[i]>hs[i-1]?.5:-.5),15,'Histogram MACD positif dan menguat','Histogram MACD negatif dan melemah');
+  const r=rsi(c,14)[i];
+  const rv=r>=75?-.6:r>=55?.6:r>=50?.2:r>=45?-.2:r>=30?-.6:.2;
+  add(T,'rsi','RSI',rv,10,'RSI '+f1(r)+', momentum naik yang sehat','RSI '+f1(r)+(r>=75?', jenuh beli':', momentum lemah'));
+  const bb=boll(c);const pb=(c[i]-bb.lo[i])/(bb.up[i]-bb.lo[i]);
+  const win=bb.bw.slice(-100).filter(Number.isFinite).sort((a,b)=>a-b);
+  const squeeze=bb.bw[i]<=win[Math.floor(win.length*0.2)];
+  add(T,'bb','Bollinger',c[i]>bb.up[i]?1:c[i]<bb.lo[i]?-1:(pb-0.5)*1.2,10,'Close menembus Bollinger atas'+(squeeze?' setelah squeeze':''),'Close menembus Bollinger bawah'+(squeeze?' setelah squeeze':''));
+  let hi20=-Infinity,lo20=Infinity;for(let j=i-20;j<i;j++){hi20=Math.max(hi20,h[j]);lo20=Math.min(lo20,l[j])}
+  const brk=c[i]>hi20?1:c[i]<lo20?-1:0;
+  add(T,'dc','Breakout 20',brk||((c[i]-lo20)/(hi20-lo20)-0.5)*1.2,15,'Breakout di atas high 20 candle','Breakdown di bawah low 20 candle');
+  const body=Math.abs(c[i]-o[i]),uw=h[i]-Math.max(o[i],c[i]),lw=Math.min(o[i],c[i])-l[i];
+  let cp=0,cpn='';
+  if(c[i-1]<o[i-1]&&c[i]>o[i]&&c[i]>=o[i-1]&&o[i]<=c[i-1]){cp=1;cpn='bullish engulfing'}
+  else if(c[i-1]>o[i-1]&&c[i]<o[i]&&c[i]<=o[i-1]&&o[i]>=c[i-1]){cp=-1;cpn='bearish engulfing'}
+  else if(body>0&&lw>=2*body&&uw<=0.5*body){cp=.6;cpn='hammer'}
+  else if(body>0&&uw>=2*body&&lw<=0.5*body){cp=-.6;cpn='shooting star'}
+  add(T,'cp','Pola candle',cp,5,'Pola '+cpn,'Pola '+cpn);
+  const avgV=sumR(v,i-20,i-1)/20,vr=v[i]/avgV;
+  const vdir=c[i]>=o[i]?1:-1;
+  add(T,'vol','Volume',vr>1?vdir*Math.min(1,(vr-1)/1.5):0,10,'Volume '+f1(vr)+'x rata-rata pada candle naik','Volume '+f1(vr)+'x rata-rata pada candle turun');
+
+  const cmf=cmfLast(h,l,c,v,20),mfi=mfiLast(h,l,c,v,14);
+  const ob=obvArr(c,v),obs=(ob[i]-ob[i-24])/(sumR(v,i-23,i)||1);
+  const tbr=sumR(tb,i-11,i)/(sumR(v,i-11,i)||1);
+  const chg24=c[i]/c[i-24]-1,rs=chg24-(ctx.btcChg||0);
+  add(F,'cmf','CMF 20',cl(cmf/0.25),25,'CMF '+f2(cmf)+', uang masuk (akumulasi)','CMF '+f2(cmf)+', uang keluar (distribusi)');
+  const mv=mfi>85?-.3:mfi<15?.3:cl((mfi-50)/25);
+  add(F,'mfi','MFI 14',mv,15,'MFI '+f1(mfi)+', aliran dana positif','MFI '+f1(mfi)+', aliran dana negatif');
+  add(F,'obv','OBV 24 candle',cl(obs/0.4),20,'OBV naik, volume beli mendominasi','OBV turun, volume jual mendominasi');
+  add(F,'tbr','Taker buy 12 candle',cl((tbr-0.5)/0.05),25,'Taker buy '+f1(tbr*100)+'% dari volume, agresor membeli','Taker buy hanya '+f1(tbr*100)+'% dari volume, agresor menjual');
+  add(F,'rs','Kekuatan vs BTC',sym==='BTCUSDT'?0:cl(rs/0.05),10,'Outperform BTC '+f1(rs*100)+'% dalam 24 candle','Underperform BTC '+f1(rs*100)+'% dalam 24 candle');
+  const fr=ctx.funding&&ctx.funding[sym];
+  if(fr!=null){
+    const fv=fr>0.001?-1:fr>0.0005?-.5:fr<-0.0003?.5:0;
+    add(F,'fund','Funding rate',fv,5,'Funding negatif '+(fr*100).toFixed(3)+'%, bahan short squeeze','Funding '+(fr*100).toFixed(3)+'%, posisi long terlalu ramai');
+  }
+
+  const wavg=arr=>{const W=arr.reduce((s,x)=>s+x.w,0);return W?100*arr.reduce((s,x)=>s+x.val*x.w,0)/W:0};
+  const fs=fundScore(ctx.cg);
+  const price=ctx.price>0?ctx.price:c[i];
+  let swL=Infinity,swH=-Infinity,hh48=-Infinity,ll48=Infinity;
+  for(let j=i-9;j<=i;j++){swL=Math.min(swL,l[j]);swH=Math.max(swH,h[j])}
+  for(let j=i-47;j<=i;j++){hh48=Math.max(hh48,h[j]);ll48=Math.min(ll48,l[j])}
+  const nearMA=Math.abs(c[i]-e20[i])<=0.6*A||Math.abs(c[i]-e50[i])<=0.6*A;
+  const setup=brk!==0?'Breakout':(Math.abs(tr)>=.6&&nearMA)?'Pullback ke EMA':(r<32||r>72)?'Reversal':'Momentum';
+  return{
+    sym,price,close:c[i],closeT:+k[i][6],atr:A,atrPct:A/price,tech:wavg(T),flow:wavg(F),fund:fs,T,F,setup,
+    planL:makePlan(1,price,A,swL,swH),planS:makePlan(-1,price,A,swL,swH),
+    res48:hh48,sup48:ll48,
+    ind:{rsi:r,adx:adxV,cmf,mfi,tbr,vr,chg24,fr,squeeze,rs}
+  };
+}
+
+function composite(a,W){
+  const parts=[[a.tech,W.t],[a.flow,W.f]];
+  if(a.fund)parts.push([a.fund.dir*100,W.u]);
+  let s=0,w=0;for(const[p,x]of parts){s+=p*x;w+=x}
+  return w?s/w:0;
+}
+
+/* Simulasi satu trade. p={entry,sl,tp1,tp2,tp3}; cs=candle SETELAH sinyal; now=ms; max=batas candle.
+   WIN = TP1 tersentuh lebih dulu dari SL (R=+1.5). Bila TP1 dan SL di candle yang sama dihitung LOSS.
+   Setelah WIN, candle berikutnya masih dicek untuk TP2 dan TP3 (lvl). EXPIRED = belum ada yang kena setelah max candle tutup. */
+function sim(p,dir,cs,max,now){
+  const d=Math.abs(p.entry-p.sl);
+  let st='open',lvl=0,bars=0,r=null;
+  for(let j=0;j<cs.length&&j<max;j++){
+    const k=cs[j],hi=+k[2],lo=+k[3],cc=+k[4],closed=+k[6]<now;
+    bars=j+1;
+    if(st==='open'){
+      const slHit=dir>0?lo<=p.sl:hi>=p.sl;
+      const t1=dir>0?hi>=p.tp1:lo<=p.tp1;
+      if(slHit)return{st:'loss',lvl:0,bars,r:-1,done:true};
+      if(t1){st='win';lvl=1;r=1.5}
+    }
+    if(st==='win'){
+      if(dir>0?hi>=p.tp2:lo<=p.tp2)lvl=Math.max(lvl,2);
+      if(dir>0?hi>=p.tp3:lo<=p.tp3)lvl=Math.max(lvl,3);
+      if(lvl===3)return{st,lvl,bars,r,done:true};
+    }
+    if(closed&&bars>=max){
+      if(st==='open'){st='expired';r=(cc-p.entry)*dir/d}
+      return{st,lvl,bars,r,done:true};
+    }
+  }
+  return{st,lvl,bars,r,done:false};
+}
+
+/* Statistik dari daftar sinyal {status,lvl,r,riskFrac,tf,dir,score}. cost = biaya round-trip dalam persen. */
+function agg(list,cost){
+  const o={n:list.length,w:0,l:0,e:0,open:0,sumR:0,rc:0,gw:0,gl:0,t2:0,t3:0};
+  for(const s of list){
+    if(s.status==='open'){o.open++;continue}
+    if(s.status==='win'){o.w++;if(s.lvl>=2)o.t2++;if(s.lvl>=3)o.t3++}
+    else if(s.status==='loss')o.l++;
+    else if(s.status==='expired')o.e++;
+    const rr=s.r==null?0:s.r;
+    if(rr>0)o.gw+=rr;else o.gl-=rr;
+    o.sumR+=rr-(cost/100)/(s.riskFrac||0.01);o.rc++;
+  }
+  o.wr=(o.w+o.l)?o.w/(o.w+o.l):null;
+  o.avgR=o.rc?o.sumR/o.rc:null;
+  o.pf=o.gl>0?o.gw/o.gl:(o.gw>0?Infinity:null);
+  return o;
+}
+/*CORE_END*/
+
+/* ===== UI ===== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const TFS=[{id:'15m',lab:'15m',ms:9e5,max:48},{id:'1h',lab:'1H',ms:36e5,max:48},{id:'4h',lab:'4H',ms:144e5,max:30},{id:'1d',lab:'1D',ms:864e5,max:20}];
+const tfBy=id=>TFS.find(t=>t.id===id);
+const selTFs=()=>TFS.filter(t=>$('tf_'+t.id).checked);
+const HOSTS=['https://api.binance.com','https://data-api.binance.vision'];
+/* Isi dengan alamat riwayat dari scanner server: https://raw.githubusercontent.com/USERNAME/REPO/data/history.json */
+const HISTORY_URL='https://raw.githubusercontent.com/USERNAME/REPO/data/history.json';
+const SERVER_ON=!HISTORY_URL.includes('USERNAME/REPO');
+let serverHist=[],serverMeta=null,histSrc=SERVER_ON?'server':'local';
+let host=HOSTS[0],scanning=false,btRunning=false,state={analyses:[],ts:0,src:{}},livePrices={},lastScanTfMs=0,lastScanSlot=0,shown=[],hist=[],mtfMap={};
+
+async function bget(path){
+  let err;
+  for(const h of [host,...HOSTS.filter(x=>x!==host)]){
+    try{const r=await fetch(h+path);if(!r.ok)throw new Error('HTTP '+r.status);host=h;return await r.json()}catch(e){err=e}
+  }
+  throw err;
+}
+async function pool(items,n,fn){let idx=0;const run=async()=>{while(idx<items.length){const my=idx++;try{await fn(items[my],my)}catch(e){}}};await Promise.all(Array.from({length:n},run))}
+const tick0=()=>new Promise(r=>setTimeout(r,0));
+
+const STABLE=new Set(['USDC','FDUSD','TUSD','USDP','DAI','BUSD','USDD','AEUR','EUR','EURI','USD1','PYUSD','XUSD','USDE','UST','USTC','GBP','TRY','BRL']);
+const fmtP=p=>{const d=p>=100?2:p>=1?4:p>=0.1?5:p>=0.01?6:8;return p.toFixed(d)};
+const fmtU=x=>x>=1e9?(x/1e9).toFixed(2)+'B':x>=1e6?(x/1e6).toFixed(1)+'M':(x/1e3).toFixed(0)+'K';
+const sgn=x=>(x>=0?'+':'')+x;
+const pct=(x,e)=>{const v=(x/e-1)*100;return (v>=0?'+':'')+v.toFixed(2)+'%'};
+const fmtT=ms=>{const d=new Date(ms);return d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})};
+
+function setProg(x){$('prog').style.width=(x*100)+'%'}
+function showMsg(t,info){const m=$('msg');m.textContent=t;m.className='msg'+(info?' info':'');m.hidden=!t}
+function chips(){
+  const s=state.src,mk=(n,ok)=>`<span class="chip ${ok?'ok':'off'}">${n} ${ok?'aktif':'tidak ada'}</span>`;
+  $('chips').innerHTML=Object.keys(s).length?mk('Spot',s.spot)+mk('Funding',s.fut)+mk('CoinGecko',s.cg):'';
+}
+async function topList(minVol,topN){
+  const tick=await bget('/api/v3/ticker/24hr');
+  let list=tick.filter(t=>t.symbol.endsWith('USDT')&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)&&!STABLE.has(t.symbol.slice(0,-4))&&+t.quoteVolume>=minVol&&+t.lastPrice>0)
+    .sort((a,b)=>b.quoteVolume-a.quoteVolume).slice(0,topN);
+  return list;
+}
+const getK=async(s,tf,lim=300)=>{
+  const raw=await bget(`/api/v3/klines?symbol=${s}&interval=${tf}&limit=${lim}`);
+  if(raw.length&&+raw[raw.length-1][6]>Date.now())raw.pop();
+  return raw;
+};
+const btcChgOf=k=>k[k.length-1][4]/k[k.length-25][4]-1;
+
+/* ===== SCAN ===== */
+async function scan(){
+  if(scanning||btRunning)return;
+  const sel=selTFs();
+  if(!sel.length){showMsg('Pilih minimal satu timeframe.');return}
+  scanning=true;$('go').disabled=true;showMsg('',true);setProg(0.02);
+  try{
+    const minVol=+$('minVol').value*1e6,topN=+$('topN').value;
+    $('sub').textContent='Mengambil daftar pasar Binance...';
+    const list=await topList(minVol,topN);
+    setProg(0.06);
+    const [fut,cg]=await Promise.all([
+      fetch('https://fapi.binance.com/fapi/v1/premiumIndex').then(r=>r.ok?r.json():null).catch(()=>null),
+      (async()=>{try{
+        const u=p=>`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${p}&sparkline=false&price_change_percentage=7d,30d`;
+        const rs=await Promise.all([fetch(u(1)),fetch(u(2))]);
+        if(!rs[0].ok)return null;
+        const a=await rs[0].json();const b=rs[1].ok?await rs[1].json():[];
+        const m={};[...a,...b].forEach(x=>{const s=x.symbol.toUpperCase();if(!m[s])m[s]=x});return m;
+      }catch(e){return null}})()
+    ]);
+    const funding={};if(Array.isArray(fut))fut.forEach(x=>{funding[x.symbol]=+x.lastFundingRate});
+    state.src={spot:true,fut:!!fut,cg:!!cg};chips();
+    const lastP=await bget('/api/v3/ticker/price').catch(()=>[]);
+    lastP.forEach(x=>{livePrices[x.symbol]=+x.price});
+    state.priceTs=Date.now();
+    setProg(0.1);
+
+    const kl={},btcChg={};
+    for(const tf of sel){try{const bk=await getK('BTCUSDT',tf.id);kl['BTCUSDT|'+tf.id]=bk;btcChg[tf.id]=btcChgOf(bk)}catch(e){btcChg[tf.id]=0}}
+    const jobs=[];for(const tf of sel)for(const t of list)if(!kl[t.symbol+'|'+tf.id])jobs.push({t,tf});
+    let done=0;
+    $('sub').textContent='Mengunduh candle '+sel.map(t=>t.lab).join(', ')+' untuk '+list.length+' koin...';
+    await pool(jobs,6,async j=>{kl[j.t.symbol+'|'+j.tf.id]=await getK(j.t.symbol,j.tf.id);done++;setProg(0.1+0.85*done/jobs.length)});
+
+    const out=[];
+    for(const tf of sel)for(const t of list){
+      const k=kl[t.symbol+'|'+tf.id];if(!k)continue;
+      const base=t.symbol.slice(0,-4);
+      const a=analyze(t.symbol,k,{btcChg:btcChg[tf.id],funding,cg:cg?cg[base.toUpperCase()]:null,price:livePrices[t.symbol]||+t.lastPrice});
+      if(a){a.base=base;a.tf=tf.id;a.vol=+t.quoteVolume;a.chg24h=+t.priceChangePercent;out.push(a)}
+    }
+    state.analyses=out;state.ts=Date.now();
+    lastScanTfMs=Math.min(...sel.map(t=>t.ms));lastScanSlot=Math.floor(state.ts/lastScanTfMs);
+    $('sub').textContent='Scan '+new Date(state.ts).toLocaleTimeString('id-ID')+' · '+list.length+' koin x '+sel.length+' TF · candle tutup terakhir dipakai';
+    setProg(1);setTimeout(()=>setProg(0),600);
+    render(true);
+    resolveAll().then(()=>{renderHist();updateTabs()});
+  }catch(e){
+    setProg(0);
+    showMsg('Gagal mengambil data pasar ('+(e&&e.message?e.message:e)+'). Pastikan koneksi aktif dan akses ke Binance tidak diblokir (coba VPN jika muncul HTTP 451 atau 403), lalu tekan Scan lagi.');
+    $('sub').textContent='Scan gagal.';
+  }finally{scanning=false;$('go').disabled=false}
+}
+
+function weights(){return{t:+$('wt').value,f:+$('wf').value,u:+$('wu').value}}
+function sizeText(r){
+  const bal=+$('bal').value,rk=+$('risk').value;
+  if(!(bal>0&&rk>0))return'';
+  const risk=bal*rk/100,qty=risk/r.plan.d,not=qty*r.plan.entry;
+  return `Size <b>${qty>=1?qty.toFixed(2):qty.toPrecision(3)} ${esc(r.a.base)}</b> (≈ $${not.toFixed(0)}, ${(not/bal).toFixed(1)}x saldo) · risiko $${risk.toFixed(2)}${not>bal?' · <span style="color:var(--warn)">butuh leverage</span>':''}`;
+}
+function barHTML(label,v){
+  const x=cl(v,-100,100),w=Math.abs(x)/2,left=x>=0?50:50-w,col=x>=0?'var(--long)':'var(--short)';
+  return `<div class="bar"><span>${label}</span><div class="track"><i style="left:${left}%;width:${w}%;background:${col}"></i></div><em>${sgn(Math.round(x))}</em></div>`;
+}
+function reasonsHTML(title,arr,dir){
+  const li=arr.filter(x=>x.reason).sort((a,b)=>Math.abs(b.val*b.w)-Math.abs(a.val*a.w)).map(x=>`<li class="${x.val*dir>=0?'p':'n'}">${esc(x.reason)}</li>`).join('');
+  return li?`<h4>${title}</h4>${li}`:'';
+}
+
+function buildResults(){
+  const W=weights(),thr=+$('thr').value,df=$('dirF').value,conf=$('confirm').checked,mtfOn=$('mtfOn').checked,tff=$('tfF').value,maxR=+$('maxRisk').value||100;
+  const sel=selTFs();
+  mtfMap={};
+  for(const a of state.analyses){a.C=composite(a,W);(mtfMap[a.sym]??=[]).push({tf:a.tf,C:a.C})}
+  const res=[];
+  for(const a of state.analyses){
+    const C=a.C;
+    if(Math.abs(C)<thr)continue;
+    const dir=C>0?1:-1;
+    if(df==='long'&&dir<0)continue;if(df==='short'&&dir>0)continue;
+    if(conf&&(a.tech*dir<10||a.flow*dir<10))continue;
+    const me=tfBy(a.tf);
+    if(mtfOn){
+      const higher=(mtfMap[a.sym]||[]).filter(x=>tfBy(x.tf).ms>me.ms).sort((x,y)=>tfBy(x.tf).ms-tfBy(y.tf).ms)[0];
+      if(higher&&!(higher.C*dir>=10))continue;
+    }
+    if(tff!=='all'&&a.tf!==tff)continue;
+    const pl=dir>0?a.planL:a.planS;
+    if(pl.risk*100>maxR)continue;
+    res.push({a,C,dir,plan:pl});
+  }
+  res.sort((x,y)=>Math.abs(y.C)-Math.abs(x.C));
+  return res.slice(0,40);
+}
+
+function syncTfFilters(){
+  const sel=selTFs();
+  for(const id of ['tfF','hfT']){
+    const el=$(id),cur=el.value;
+    const opts=id==='hfT'?TFS:sel;
+    el.innerHTML='<option value="all">Semua TF</option>'+opts.map(t=>`<option value="${t.id}">${t.lab}</option>`).join('');
+    if([...el.options].some(o=>o.value===cur))el.value=cur;
+  }
+}
+
+function render(fresh){
+  const W=weights();
+  shown=buildResults();
+  const pulse=$('pulse');
+  const btc=state.analyses.filter(a=>a.sym==='BTCUSDT');
+  if(state.analyses.length){
+    const bt=btc.map(a=>`${tfBy(a.tf).lab} <b class="${a.C>20?'g':a.C<-20?'r':'m'}">${sgn(Math.round(a.C))}</b>`).join(' · ');
+    const bull=state.analyses.filter(a=>a.tech>0).length,br=Math.round(100*bull/state.analyses.length);
+    pulse.hidden=false;
+    pulse.innerHTML=`<span>BTC: ${bt||'tidak dipindai'}</span><span>Teknikal bullish: <b>${br}%</b></span><span>Lolos filter: <b>${shown.length}</b> dari ${state.analyses.length} kombinasi koin-TF</span>`;
+  }else pulse.hidden=true;
+
+  const box=$('results');
+  if(!shown.length){box.innerHTML=state.analyses.length?'<div class="empty">Tidak ada koin yang lolos filter saat ini. Turunkan skor minimum atau matikan syarat searah.</div>':'<div class="empty">Belum ada hasil. Tekan Scan sekarang.</div>';if(fresh)logSignals();return}
+  box.innerHTML=shown.map(r=>{
+    const a=r.a,p=r.plan,cls=r.dir>0?'long':'short',dn=r.dir>0?'LONG':'SHORT';
+    const fundBar=a.fund?barHTML('Fundamen',a.fund.dir*100):'<div class="bar"><span>Fundamen</span><span style="grid-column:2/4">data CoinGecko tidak tersedia</span></div>';
+    const rc=reasonsHTML('Teknikal',a.T,r.dir)+reasonsHTML('Money flow',a.F,r.dir)+(a.fund?`<h4>Fundamental (${Math.round(a.fund.score)}/100)</h4>`+a.fund.parts.map(x=>`<li class="${x[0]>=50?'p':'n'}">${esc(x[2])}</li>`).join(''):'');
+    const i=a.ind;
+    const mt=(mtfMap[a.sym]||[]).slice().sort((x,y)=>tfBy(x.tf).ms-tfBy(y.tf).ms).map(x=>`<span class="mt ${x.C>=0?'long':'short'} ${x.tf===a.tf?'cur':''}">${tfBy(x.tf).lab} ${sgn(Math.round(x.C))}</span>`).join('');
+    return `<article class="card ${cls}" data-key="${esc(a.sym+'|'+a.tf)}">
+      <div class="ch"><div class="sym">${esc(a.base)}<span>/USDT</span></div><span class="pill tf">${tfBy(a.tf).lab}</span><span class="pill ${cls}">${dn}</span><div class="score ${cls}">${sgn(Math.round(r.C))}</div></div>
+      <div class="meta"><span>${esc(a.setup)}</span><span>24j ${a.chg24h>=0?'+':''}${a.chg24h.toFixed(1)}%</span><span>Vol ${fmtU(a.vol)}</span><span>ATR ${(a.atrPct*100).toFixed(2)}%</span></div>
+      <div class="mtf"><span>Skor per TF</span>${mt}</div>
+      <div class="bars">${barHTML('Teknikal',a.tech)}${barHTML('Money flow',a.flow)}${fundBar}</div>
+      <div class="plan">
+        <div><span>Entry</span><b>${fmtP(p.entry)}</b><small>zona ${fmtP(p.zone[0])}–${fmtP(p.zone[1])}</small></div>
+        <div class="sl"><span>Stop loss</span><b>${fmtP(p.sl)}</b><small>${pct(p.sl,p.entry)}</small></div>
+        <div><span>Risiko</span><b>${(p.risk*100).toFixed(2)}%</b><small>${(p.d/a.atr).toFixed(1)} ATR</small></div>
+        <div class="tp"><span>TP1 (1,5R)</span><b>${fmtP(p.tp1)}</b><small>${pct(p.tp1,p.entry)}</small></div>
+        <div class="tp"><span>TP2 (2,5R)</span><b>${fmtP(p.tp2)}</b><small>${pct(p.tp2,p.entry)}</small></div>
+        <div class="tp"><span>TP3 (4R)</span><b>${fmtP(p.tp3)}</b><small>${pct(p.tp3,p.entry)}</small></div>
+      </div>
+      <div class="live"><span>Live <b class="lp">${fmtP(a.price)}</b></span><span class="ls warn">menunggu harga</span></div>
+      <div class="size">${sizeText({a,plan:p})}</div>
+      <details><summary>Alasan sinyal dan indikator</summary><div class="body">
+        <ul class="reasons">${rc}</ul>
+        <div class="kv"><span>RSI <b>${i.rsi.toFixed(1)}</b></span><span>ADX <b>${i.adx.toFixed(1)}</b></span><span>CMF <b>${i.cmf.toFixed(2)}</b></span><span>MFI <b>${i.mfi.toFixed(1)}</b></span><span>Taker buy <b>${(i.tbr*100).toFixed(1)}%</b></span><span>Vol rel <b>${i.vr.toFixed(2)}x</b></span><span>Funding <b>${i.fr!=null?(i.fr*100).toFixed(3)+'%':'n/a'}</b></span><span>Resist 48 candle <b>${fmtP(a.res48)}</b></span><span>Support 48 candle <b>${fmtP(a.sup48)}</b></span></div>
+      </div></details>
+    </article>`;
+  }).join('');
+  updateLive();
+  if(fresh)logSignals();
+}
+
+function liveStatus(r,p){
+  const d=r.dir,pl=r.plan,mv=(p-pl.entry)*d;
+  if((pl.sl-p)*d>=0)return['SL tersentuh','bad'];
+  if((p-pl.tp1)*d>=0)return['TP1 tercapai','good'];
+  if(mv>0.5*pl.atr)return['Sudah lari, tunggu pullback','warn'];
+  if(mv>=-0.5*pl.atr)return['Di area entry','good'];
+  return['Jauh di seberang entry','warn'];
+}
+function updateLive(){
+  for(const r of shown){
+    const el=document.querySelector(`.card[data-key="${CSS.escape(r.a.sym+'|'+r.a.tf)}"]`);if(!el)continue;
+    const p=livePrices[r.a.sym]||r.a.price;
+    el.querySelector('.lp').textContent=fmtP(p);
+    const[t,c]=liveStatus(r,p),s=el.querySelector('.ls');s.textContent=t;s.className='ls '+c;
+  }
+}
+async function refreshPrices(){
+  if(!shown.length||document.hidden||scanning)return;
+  try{const a=await bget('/api/v3/ticker/price');a.forEach(x=>{livePrices[x.symbol]=+x.price});updateLive()}catch(e){}
+}
+
+/* ===== RIWAYAT ===== */
+const H=()=>histSrc==='server'?serverHist:hist;
+async function loadServer(){
+  $('hMeta').textContent='Memuat riwayat server...';
+  try{
+    const r=await fetch(HISTORY_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();serverHist=Array.isArray(j.signals)?j.signals:[];serverMeta=j;
+  }catch(e){serverMeta=null;$('hMeta').textContent='Riwayat server belum bisa dimuat ('+(e&&e.message?e.message:e)+'). Pastikan GitHub Actions sudah berjalan sekali dan repository bersifat publik.';return}
+  renderHist();updateTabs();
+}
+function loadHist(){
+  try{hist=JSON.parse(localStorage.getItem('scanhist_v2')||'[]')}catch(e){hist=[]}
+  let fixed=0;
+  for(const s of hist){
+    if(s.v===2)continue;
+    const ms=(tfBy(s.tf)||{ms:36e5}).ms;
+    s.v=2;s.from=(Math.floor(s.t/ms)+1)*ms;s.status='open';s.lvl=0;s.r=null;s.bars=0;s.done=false;delete s.pre;fixed++;
+  }
+  if(fixed)saveHist();
+}
+function saveHist(){try{localStorage.setItem('scanhist_v2',JSON.stringify(hist.slice(-800)))}catch(e){}}
+function logSignals(){
+  if(!$('logOn').checked||!shown.length)return;
+  let added=0;
+  for(const r of shown){
+    const a=r.a,p=r.plan,key=a.sym+'|'+a.tf+'|'+r.dir;
+    if(hist.some(s=>s.key===key&&(!s.done||s.cT===a.closeT)))continue;
+    hist.push({key,sym:a.sym,base:a.base,tf:a.tf,dir:r.dir,score:Math.round(Math.abs(r.C)),setup:a.setup,
+      entry:p.entry,sl:p.sl,tp1:p.tp1,tp2:p.tp2,tp3:p.tp3,riskFrac:p.risk,t:state.priceTs||Date.now(),cT:a.closeT,from:(Math.floor((state.priceTs||Date.now())/tfBy(a.tf).ms)+1)*tfBy(a.tf).ms,max:tfBy(a.tf).max,v:2,
+      status:'open',lvl:0,r:null,bars:0,done:false});
+    added++;
+  }
+  if(added){saveHist();renderHist();updateTabs()}
+}
+const SUBIV={'15m':'1m','1h':'1m','4h':'1m','1d':'5m'};
+/* Candle pertama setelah sinyal hanya boleh memuat harga SETELAH sinyal muncul.
+   Maka bagian antara waktu sinyal dan batas candle berikutnya diambil dari candle kecil, lalu digabung jadi satu candle semu. */
+async function preCandle(s,now){
+  if(s.pre)return s.pre;
+  const ms=(tfBy(s.tf)||{ms:36e5}).ms;
+  const start=Math.ceil(s.t/6e4)*6e4,end=Math.min(s.from-1,now);
+  if(end<=start)return null;
+  const raw=await bget(`/api/v3/klines?symbol=${s.sym}&interval=${SUBIV[s.tf]||'1m'}&startTime=${start}&endTime=${end}&limit=1000`);
+  if(!raw.length)return null;
+  let hi=-Infinity,lo=Infinity;for(const x of raw){hi=Math.max(hi,+x[2]);lo=Math.min(lo,+x[3])}
+  const k=[s.from-ms,0,hi,lo,+raw[raw.length-1][4],0,s.from-1];
+  if(s.from<=now)s.pre=k;
+  return k;
+}
+async function resolveAll(){
+  const open=hist.filter(s=>!s.done);if(!open.length)return;
+  const groups={};open.forEach(s=>{(groups[s.sym+'|'+s.tf]??=[]).push(s)});
+  const now=Date.now();
+  await pool(Object.keys(groups),4,async g=>{
+    const[sym,tf]=g.split('|'),list=groups[g];
+    const minFrom=Math.min(...list.map(s=>s.from));
+    const raw=minFrom<=now?await bget(`/api/v3/klines?symbol=${sym}&interval=${tf}&startTime=${minFrom}&limit=1000`):[];
+    for(const s of list){
+      let pre=null;try{pre=await preCandle(s,now)}catch(e){}
+      const cs=(pre?[pre]:[]).concat(raw.filter(k=>+k[0]>=s.from)).slice(0,s.max);
+      const res=sim(s,s.dir,cs,s.max,now);
+      s.status=res.st;s.lvl=res.lvl;s.bars=res.bars;s.r=res.r;s.done=res.done;
+    }
+  });
+  saveHist();
+}
+
+const rowOf=(name,o)=>{
+  const wr=o.wr==null?'–':(o.wr*100).toFixed(1)+'%';
+  const wc=o.wr==null?'m':o.wr>=0.5?'g':o.wr>=0.4?'y':'r';
+  const ac=o.avgR==null?'m':o.avgR>0?'g':'r';
+  const t2=o.w?Math.round(100*o.t2/o.w)+'%':'–',t3=o.w?Math.round(100*o.t3/o.w)+'%':'–';
+  return `<tr><td class="l">${name}</td><td>${o.n}</td><td class="g">${o.w}</td><td class="r">${o.l}</td><td class="y">${o.e}</td><td class="m">${o.open}</td><td class="${wc}">${wr}</td><td class="${ac}">${o.avgR==null?'–':sgn(+o.avgR.toFixed(2))+'R'}</td><td>${o.pf==null?'–':o.pf===Infinity?'∞':o.pf.toFixed(2)}</td><td>${t2}</td><td>${t3}</td></tr>`;
+};
+function statsHTML(list,cost){
+  const all=agg(list,cost);
+  const wr=all.wr==null?'–':(all.wr*100).toFixed(1)+'%';
+  const wc=all.wr==null?'m':all.wr>=0.5?'g':all.wr>=0.4?'y':'r';
+  const ac=all.avgR==null?'m':all.avgR>0?'g':'r';
+  const head=`<div class="hd"><div><span>Winrate</span><b class="${wc}">${wr}</b></div><div><span>Win / Loss</span><b><span class="g">${all.w}</span> / <span class="r">${all.l}</span></b></div><div><span>Rata-rata R (setelah biaya)</span><b class="${ac}">${all.avgR==null?'–':sgn(+all.avgR.toFixed(2))+'R'}</b></div><div><span>Profit factor</span><b>${all.pf==null?'–':all.pf===Infinity?'∞':all.pf.toFixed(2)}</b></div><div><span>Expired / Open</span><b><span class="y">${all.e}</span> / <span class="m">${all.open}</span></b></div></div>`;
+  if(!all.rc)return head+'<div class="empty">Belum ada sinyal yang selesai.</div>';
+  const G=[['Semua',()=>true]];
+  TFS.forEach(t=>G.push(['TF '+t.lab,s=>s.tf===t.id]));
+  G.push(['LONG',s=>s.dir>0],['SHORT',s=>s.dir<0],['Skor di bawah 65',s=>s.score<65],['Skor 65 sampai 74',s=>s.score>=65&&s.score<75],['Skor 75 ke atas',s=>s.score>=75]);
+  const rows=G.map(([n,f],i)=>{const sub=list.filter(f);if(!sub.length&&i)return'';return rowOf(n,agg(sub,cost))}).join('');
+  return head+`<div class="tw"><table><thead><tr><th>Grup</th><th>Sinyal</th><th>Win</th><th>Loss</th><th>Exp</th><th>Open</th><th>Winrate</th><th>Avg R</th><th>PF</th><th>TP2</th><th>TP3</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Winrate = Win / (Win + Loss), expired tidak dihitung. Avg R mencakup expired dengan nilai penutupan terakhir dan sudah dikurangi biaya. TP2 dan TP3 adalah persen win yang lanjut mencapai level itu.</p>`;
+}
+function updateTabs(){const n=H().length;$('histN').textContent=n?'('+n+')':''}
+function renderHist(){
+  const cost=+$('cost').value||0;
+  $('histStats').innerHTML=statsHTML(H(),cost);
+  const srv=histSrc==='server';
+  $('hClr').disabled=srv;$('hSrc').value=histSrc;
+  if(srv&&serverMeta){const pm=serverMeta.params||{};$('hMeta').textContent='Diperbarui server '+fmtT(serverMeta.updated)+' · skor minimum '+pm.thr+', TF '+(pm.tfs||[]).join('/')+', '+(pm.topN||'?')+' koin teratas'+(pm.coingecko?'':', tanpa skor fundamental')+'. Parameter server tetap dan tidak mengikuti pengaturan di halaman ini.'}else if(!srv)$('hMeta').textContent='';
+  const fs=$('hfS').value,ft=$('hfT').value;
+  const rows=H().slice().reverse().filter(s=>(fs==='all'||s.status===fs)&&(ft==='all'||s.tf===ft)).slice(0,200).map(s=>{
+    const lab=s.status==='win'?`WIN${s.lvl>1?' TP'+s.lvl:''}`:s.status.toUpperCase();
+    const rr=s.r==null?'–':sgn(+s.r.toFixed(2))+'R';
+    const rc=s.r==null?'m':s.r>0?'g':'r';
+    return `<tr><td class="l">${fmtT(s.t)}</td><td class="l">${esc(s.base)}</td><td>${tfBy(s.tf)?tfBy(s.tf).lab:esc(s.tf)}</td><td class="${s.dir>0?'g':'r'}">${s.dir>0?'LONG':'SHORT'}</td><td>${s.score}</td><td>${fmtP(s.entry)}</td><td>${fmtP(s.sl)}</td><td>${fmtP(s.tp1)}</td><td><span class="st ${s.status}">${lab}</span></td><td class="${rc}">${rr}</td><td class="m">${s.bars}/${s.max}</td></tr>`;
+  }).join('');
+  $('histTbl').innerHTML=`<thead><tr><th>Waktu</th><th>Koin</th><th>TF</th><th>Arah</th><th>Skor</th><th>Entry</th><th>SL</th><th>TP1</th><th>Status</th><th>R</th><th>Candle</th></tr></thead><tbody>${rows||'<tr><td colspan="11" class="l m" style="padding:18px">Belum ada sinyal tercatat. Jalankan scan dengan opsi "Catat sinyal ke riwayat" aktif.</td></tr>'}</tbody>`;
+}
+function exportCsv(){
+  const h=['waktu','koin','tf','arah','skor','entry','sl','tp1','tp2','tp3','status','level_tp','R','candle'];
+  const lines=[h.join(',')].concat(H().map(s=>[new Date(s.t).toISOString(),s.sym,s.tf,s.dir>0?'LONG':'SHORT',s.score,s.entry,s.sl,s.tp1,s.tp2,s.tp3,s.status,s.lvl,s.r==null?'':s.r.toFixed(3),s.bars].join(',')));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='riwayat-sinyal.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ===== BACKTEST ===== */
+async function backtest(){
+  if(btRunning||scanning)return;
+  const sel=selTFs();if(!sel.length){showMsg('Pilih minimal satu timeframe.');return}
+  btRunning=true;$('btGo').disabled=true;$('go').disabled=true;showMsg('',true);setProg(0.02);
+  const out=$('btOut');out.innerHTML='<div class="empty">Mengunduh data historis...</div>';
+  try{
+    const list=await topList(+$('minVol').value*1e6,+$('btN').value);
+    const W=weights(),thr=+$('thr').value,df=$('dirF').value,conf=$('confirm').checked,cost=+$('cost').value||0,maxR=+$('maxRisk').value||100;
+    const WB={t:W.t,f:W.f,u:0};
+    const trades=[];
+    const jobs=[];for(const tf of sel)for(const t of list)jobs.push({tf,t});
+    let done=0;const STRIDE=2,WIN=260;
+    await pool(jobs,3,async j=>{
+      const k=await getK(j.t.symbol,j.tf.id,1000);
+      const max=j.tf.max;
+      for(let i=WIN-1;i<k.length-1;){
+        const a=analyze(j.t.symbol,k.slice(i-WIN+1,i+1),{btcChg:0,funding:{},cg:null,price:+k[i][4]});
+        let step=STRIDE;
+        if(a){
+          const C=composite(a,WB),dir=C>0?1:-1;
+          const okDir=df==='all'||(df==='long'&&dir>0)||(df==='short'&&dir<0);
+          if(Math.abs(C)>=thr&&okDir&&!(conf&&(a.tech*dir<10||a.flow*dir<10))){
+            const p=dir>0?a.planL:a.planS;
+            if(p.risk*100>maxR){i+=step;continue}
+            const res=sim(p,dir,k.slice(i+1,i+1+max),max,Infinity);
+            if(!res.done)break;
+            trades.push({sym:j.t.symbol,tf:j.tf.id,dir,score:Math.round(Math.abs(C)),status:res.st,lvl:res.lvl,r:res.r,riskFrac:p.risk});
+            step=Math.max(STRIDE,res.bars);
+          }
+        }
+        i+=step;
+      }
+      done++;setProg(0.05+0.9*done/jobs.length);
+      out.innerHTML=`<div class="empty">Memproses ${done} dari ${jobs.length} kombinasi koin-TF... ${trades.length} trade simulasi</div>`;
+      await tick0();
+    });
+    setProg(1);setTimeout(()=>setProg(0),600);
+    out.innerHTML=`<p class="note">${list.length} koin, TF ${sel.map(t=>t.lab).join(', ')}, skor minimum ${thr}, biaya ${cost}%. Setelah satu sinyal, sinyal berikutnya di koin dan TF yang sama baru dicari setelah trade itu selesai, sehingga trade tidak saling tumpang tindih.</p>`+statsHTML(trades,cost);
+  }catch(e){
+    setProg(0);out.innerHTML='<div class="empty">Backtest gagal: '+esc(e&&e.message?e.message:e)+'. Periksa koneksi ke Binance lalu coba lagi.</div>';
+  }finally{btRunning=false;$('btGo').disabled=false;$('go').disabled=false}
+}
+
+/* ===== kontrol ===== */
+const SAVE_IDS=['wt','wf','wu','bal','risk','thr','cost','maxRisk','minVol','topN','dirF'];
+function save(){try{const o={};SAVE_IDS.forEach(id=>o[id]=$(id).value);TFS.forEach(t=>o['tf_'+t.id]=$('tf_'+t.id).checked);['confirm','mtfOn','logOn'].forEach(id=>o[id]=$(id).checked);localStorage.setItem('scanset_v2',JSON.stringify(o))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('scanset_v2')||'{}');for(const k in s){if(!$(k))continue;if(typeof s[k]==='boolean')$(k).checked=s[k];else $(k).value=s[k]}}catch(e){}}
+function syncOut(){$('thrO').textContent=$('thr').value;$('wtO').textContent=$('wt').value;$('wfO').textContent=$('wf').value;$('wuO').textContent=$('wu').value}
+['thr','wt','wf','wu','dirF','confirm','mtfOn','tfF','maxRisk'].forEach(id=>$(id).addEventListener('input',()=>{syncOut();save();if(state.analyses.length)render(false)}));
+TFS.forEach(t=>$('tf_'+t.id).addEventListener('input',()=>{syncTfFilters();save()}));
+['minVol','topN','logOn','maxRisk'].forEach(id=>$(id).addEventListener('input',save));
+$('cost').addEventListener('input',()=>{save();renderHist()});
+['bal','risk'].forEach(id=>$(id).addEventListener('input',()=>{save();document.querySelectorAll('.card').forEach((el,idx)=>{const r=shown[idx];if(r)el.querySelector('.size').innerHTML=sizeText(r)})}));
+['hfS','hfT'].forEach(id=>$(id).addEventListener('input',renderHist));
+$('hSrc').addEventListener('input',()=>{histSrc=$('hSrc').value;try{localStorage.setItem('histSrc',histSrc)}catch(e){}if(histSrc==='server'&&!serverMeta)loadServer();else{renderHist();updateTabs()}});
+$('go').addEventListener('click',scan);
+$('btGo').addEventListener('click',backtest);
+$('hRef').addEventListener('click',async()=>{$('hRef').disabled=true;try{if(histSrc==='server')await loadServer();else await resolveAll()}catch(e){showMsg('Gagal memperbarui status: '+(e&&e.message?e.message:e))}renderHist();$('hRef').disabled=false});
+$('hCsv').addEventListener('click',exportCsv);
+let clrArm=0;
+$('hClr').addEventListener('click',()=>{
+  if(!clrArm){clrArm=1;$('hClr').textContent='Klik lagi untuk menghapus';setTimeout(()=>{clrArm=0;$('hClr').textContent='Hapus riwayat'},4000);return}
+  hist=[];saveHist();clrArm=0;$('hClr').textContent='Hapus riwayat';renderHist();updateTabs();
+});
+const VIEWS={scan:'v_scan',hist:'v_hist',bt:'v_bt'};
+function tab(n){for(const k in VIEWS){$(VIEWS[k]).hidden=k!==n;$('tab_'+k).setAttribute('aria-selected',k===n?'true':'false')}if(n==='hist')renderHist()}
+for(const k in VIEWS)$('tab_'+k).addEventListener('click',()=>tab(k));
+
+load();syncOut();loadHist();syncTfFilters();chips();render(false);
+if(!SERVER_ON){$('hSrc').querySelector('option[value=server]').remove();histSrc='local'}
+else{try{const sv=localStorage.getItem('histSrc');if(sv==='local'||sv==='server')histSrc=sv}catch(e){}}
+renderHist();updateTabs();
+if(SERVER_ON)loadServer();
+
+function clockTick(){
+  const sel=selTFs(),ms=sel.length?Math.min(...sel.map(t=>t.ms)):36e5,now=Date.now(),left=ms-now%ms;
+  const h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4),s=Math.floor(left%6e4/1000);
+  $('cd').textContent=(h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  $('cdl').textContent='Candle '+(sel.length?tfBy(TFS.find(t=>t.ms===ms).id).lab:'')+' tutup dalam';
+  if($('auto').checked&&!scanning&&!btRunning&&state.ts&&Math.floor(now/lastScanTfMs)>lastScanSlot&&now%lastScanTfMs>4000)scan();
+}
+clockTick();setInterval(clockTick,1000);
+setInterval(refreshPrices,15000);
+setInterval(()=>{if(SERVER_ON&&histSrc==='server'&&!document.hidden)loadServer()},300000);
+setInterval(async()=>{if(!scanning&&!btRunning&&!document.hidden&&hist.some(s=>!s.done)){try{await resolveAll();renderHist()}catch(e){}}},120000);
+</script>
+</body>
+</html>
