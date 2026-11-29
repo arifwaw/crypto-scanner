@@ -1,0 +1,41 @@
+name: scan
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Ambil riwayat terakhir dari branch data
+        run: |
+          mkdir -p out
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/data/history.json?t=$(date +%s)" -o out/history.json || echo "Belum ada riwayat, mulai baru"
+
+      - name: Scan dan perbarui status sinyal
+        run: node scanner.mjs
+
+      - name: Simpan ke branch data
+        run: |
+          cd out
+          git init -q
+          git checkout -q -b data
+          git add history.json
+          git -c user.name="scanner-bot" -c user.email="bot@users.noreply.github.com" commit -q -m "update $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
